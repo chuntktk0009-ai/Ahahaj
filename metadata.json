@@ -1,0 +1,6 @@
+{
+  "name": "Rubik Master 3D",
+  "description": "Ứng dụng giải Rubik 3x3 thông minh bằng tiếng Việt với mô hình 3D tương tác, nhận diện camera, chế độ trẻ em Easy Mode, 8 bài học và đồng hồ bấm giờ.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

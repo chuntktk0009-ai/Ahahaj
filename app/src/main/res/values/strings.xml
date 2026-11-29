@@ -1,0 +1,11 @@
+<resources>
+    <string name="app_name">Rubik Master 3D</string>
+    <string name="home_subtitle">Smart Cube Solver</string>
+    <string name="nav_home">Trang chủ</string>
+    <string name="nav_solve">Giải Rubik</string>
+    <string name="nav_scan">Quét Camera</string>
+    <string name="nav_learn">Học giải</string>
+    <string name="nav_practice">Luyện tập</string>
+    <string name="nav_timer">Đồng hồ</string>
+    <string name="camera_permission_rationale">Ứng dụng cần quyền Camera để quét 6 mặt khối Rubik của bạn. Bạn cũng có thể nhập màu thủ công bất cứ lúc nào.</string>
+</resources>
