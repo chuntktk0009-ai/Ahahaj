@@ -85,6 +85,9 @@ import com.example.camera.FaceScanSample
 import com.example.camera.WhiteBalancePreset
 import com.example.cube.CubeColor
 import com.example.cube.Face
+import com.example.ui.components.CubeOrientationGuideCard
+import com.example.ui.components.NATURAL_FACE_SEQUENCE
+import com.example.ui.components.nextNaturalFace
 import com.example.viewmodel.SolverUiState
 import java.util.concurrent.Executors
 import kotlin.math.min
@@ -180,13 +183,13 @@ fun CameraScanScreen(
                 }
             }
 
-            // Chọn mặt cần quét
+            // Chọn mặt cần quét theo thứ tự xoay tự nhiên
             FlowRow(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                Face.entries.forEach { face ->
+                NATURAL_FACE_SEQUENCE.forEach { face ->
                     val isDone = face in scannedFaces
                     val isSelected = face == currentFace
                     FilterChip(
@@ -213,18 +216,17 @@ fun CameraScanScreen(
                 }
             }
 
-            // Hướng dẫn cách đưa mặt Rubik vào khung
-            Surface(
-                color = MaterialTheme.colorScheme.primaryContainer,
-                shape = RoundedCornerShape(14.dp)
-            ) {
-                Text(
-                    text = "Hướng dẫn: ${currentFace.orientationHintVi}. Đặt 9 ô khớp vào lưới vuông ở giữa.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer,
-                    modifier = Modifier.padding(12.dp)
-                )
-            }
+            // Mô hình 3D chuyển động hướng dẫn xoay khối đưa mặt tiếp theo vào camera
+            CubeOrientationGuideCard(
+                cubeState = uiState.inputState,
+                currentFace = currentFace,
+                completedFaces = scannedFaces,
+                isCameraMode = true,
+                onSelectNextFace = { next ->
+                    currentFace = next
+                    capturedColors = null
+                }
+            )
 
             if (!hasCameraPermission) {
                 Card(
@@ -581,7 +583,7 @@ fun CameraScanScreen(
                                 onClick = {
                                     onCommitScannedFace(currentFace, colors)
                                     capturedColors = null
-                                    val nextFace = Face.entries.firstOrNull { it != currentFace && it !in scannedFaces }
+                                    val nextFace = nextNaturalFace(currentFace, scannedFaces + currentFace)
                                     if (nextFace != null) {
                                         currentFace = nextFace
                                     }

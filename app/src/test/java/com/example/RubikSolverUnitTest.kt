@@ -199,4 +199,12 @@ class RubikSolverUnitTest {
         assertEquals(CubeColor.BLUE, com.example.camera.CameraColorAnalyzer.classifyHsv(220f, 0.88f, 0.8f).first)
         assertTrue(com.example.camera.CameraColorAnalyzer.classifyHsv(0f, 0.1f, 0.1f).second < 0.5f)
     }
+
+    @Test
+    fun `natural face orientation sequence advances F R B L U D and skips completed faces`() {
+        assertEquals(Face.R, com.example.ui.components.nextNaturalFace(Face.F, setOf(Face.F)))
+        assertEquals(Face.B, com.example.ui.components.nextNaturalFace(Face.R, setOf(Face.F, Face.R)))
+        assertEquals(Face.U, com.example.ui.components.nextNaturalFace(Face.B, setOf(Face.F, Face.R, Face.B, Face.L)))
+        assertEquals(null, com.example.ui.components.nextNaturalFace(Face.D, Face.entries.toSet()))
+    }
 }

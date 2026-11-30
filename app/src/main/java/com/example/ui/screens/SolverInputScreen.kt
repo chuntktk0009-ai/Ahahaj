@@ -46,6 +46,12 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -58,7 +64,11 @@ import com.example.cube.CubeColor
 import com.example.cube.Face
 import com.example.cube.ValidationResult
 import com.example.ui.components.CubeNet2D
+import com.example.ui.components.CubeOrientationGuideCard
+import com.example.ui.components.NATURAL_FACE_SEQUENCE
+import com.example.ui.components.nextNaturalFace
 import com.example.viewmodel.SolverUiState
+import kotlinx.coroutines.delay
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -79,6 +89,28 @@ fun SolverInputScreen(
     val selectedFace = uiState.selectedFace
     val inputState = uiState.inputState
     val problemSet = (uiState.validationResult as? ValidationResult.Invalid)?.problemFacelets ?: emptySet()
+
+    val completedFaces = remember(inputState) {
+        Face.entries.filter { inputState.isFaceComplete(it) }.toSet()
+    }
+    val currentFilledCount = inputState.faceFilledCount(selectedFace)
+    var prevFaceForAutoAdvance by remember { mutableStateOf(selectedFace) }
+    var prevFilledForAutoAdvance by remember { mutableIntStateOf(currentFilledCount) }
+
+    // Khi hoàn thành đủ 9/9 ô của mặt đang nhập, chờ 450ms rồi tự động chuyển + xoay mô hình 3D sang mặt tiếp theo
+    LaunchedEffect(selectedFace, currentFilledCount) {
+        val isSameFace = prevFaceForAutoAdvance == selectedFace
+        val justCompleted = isSameFace && prevFilledForAutoAdvance < 9 && currentFilledCount == 9
+        prevFaceForAutoAdvance = selectedFace
+        prevFilledForAutoAdvance = currentFilledCount
+        if (justCompleted) {
+            val next = nextNaturalFace(selectedFace, completedFaces)
+            if (next != null) {
+                delay(450L)
+                onSelectFace(next)
+            }
+        }
+    }
 
     val colorCounts = CubeColor.entries.associateWith { c ->
         inputState.facelets.count { it == c }
@@ -125,7 +157,16 @@ fun SolverInputScreen(
                 }
             }
 
-            // Sơ đồ 6 mặt trực quan + chọn nhanh mặt
+            // Mô hình 3D chuyển động hướng dẫn xoay khối sang mặt tiếp theo
+            CubeOrientationGuideCard(
+                cubeState = inputState,
+                currentFace = selectedFace,
+                completedFaces = completedFaces,
+                isCameraMode = false,
+                onSelectNextFace = onSelectFace
+            )
+
+            // Sơ đồ trải phẳng 6 mặt để kiểm tra tổng thể
             Card(
                 shape = RoundedCornerShape(18.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
@@ -143,20 +184,20 @@ fun SolverInputScreen(
                         selectedFace = selectedFace,
                         problemFacelets = problemSet,
                         onFaceClick = onSelectFace,
-                        cellSize = 11.dp
+                        cellSize = 10.dp
                     )
                     Spacer(Modifier.width(12.dp))
                     Column(
                         modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         Text(
-                            text = selectedFace.titleVi,
-                            style = MaterialTheme.typography.titleMedium,
+                            text = "Bản đồ 6 mặt (${completedFaces.size}/6 xong)",
+                            style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.Bold
                         )
                         Text(
-                            text = selectedFace.orientationHintVi,
+                            text = "Chạm vào bất kỳ mặt nào trên bản đồ hoặc nút bên dưới để chỉnh sửa.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -164,13 +205,13 @@ fun SolverInputScreen(
                 }
             }
 
-            // 6 nút chuyển đổi mặt lớn, rõ trạng thái đã nhập / chưa nhập
+            // 6 nút chuyển đổi mặt theo thứ tự xoay tự nhiên
             FlowRow(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Face.entries.forEach { face ->
+                NATURAL_FACE_SEQUENCE.forEach { face ->
                     val filled = inputState.faceFilledCount(face)
                     val isDone = filled == 9
                     val isSelected = face == selectedFace

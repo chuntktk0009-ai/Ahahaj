@@ -48,7 +48,8 @@
         │   │   │   └── SolverViewModel.kt        # State nhập màu, quét & giải Rubik
         │   │   └── ui/
         │   │       ├── theme/                    # Color.kt, Type.kt, Theme.kt
-        │   │       ├── components/               # RubikCube3D.kt, CubeNet2D.kt
+        │   │       ├── components/               # RubikCube3D.kt, CubeNet2D.kt,
+        │   │       │                             # CubeOrientationGuideCard.kt
         │   │       └── screens/                  # HomeScreen, SolverInputScreen,
         │   │                                     # SolverGuideScreen, CameraScanScreen,
         │   │                                     # LearnScreen, PracticeScreen, TimerScreen
@@ -63,12 +64,19 @@
             └── ExampleRobolectricTest.kt
 ```
 
-## 3. Yêu cầu môi trường phát triển bên ngoài
+## 3. Tự động build APK trên GitHub (không cần máy tính)
+Dự án đã có sẵn GitHub Actions workflow tại `.github/workflows/build-apk.yml`:
+1. Đưa toàn bộ mã nguồn (bao gồm `.github/workflows/build-apk.yml`) lên nhánh `main` hoặc `master` trên GitHub.
+2. Mở repo trên GitHub → chọn tab **Actions**.
+3. Workflow **Build Rubik Master 3D APK** sẽ tự chạy (hoặc bấm **Build Rubik Master 3D APK** → **Run workflow**).
+4. Khi chạy xong (dấu tích xanh), kéo xuống mục **Artifacts** và tải **RubikMaster3D-APK**, giải nén để lấy file `app-debug.apk` cài lên điện thoại Android.
+
+## 4. Yêu cầu môi trường phát triển trên máy tính
 - **Android Studio** phiên bản mới nhất (Ladybug / Meerkat trở lên, hỗ trợ AGP `9.1.1` & Gradle `9.3.1`).
 - **JDK 17** hoặc **JDK 21**.
 - **Android SDK:** Compile SDK `36` (`minSdk = 24`, `targetSdk = 36`).
 
-## 4. Hướng dẫn mở dự án, cài thư viện & build APK
+## 5. Hướng dẫn mở dự án, cài thư viện & build APK trên máy tính
 
 ### Bước 1: Mở dự án và đồng bộ thư viện (Dependencies)
 1. Giải nén gói ZIP dự án vào thư mục trên máy tính.
@@ -113,6 +121,6 @@ Trong `app/build.gradle.kts`, cấu hình `debugConfig` sử dụng tệp `debug
    adb install -r app/build/outputs/apk/debug/app-debug.apk
    ```
 
-## 5. Bảo mật & Quyền riêng tư
+## 6. Bảo mật & Quyền riêng tư
 - Không chứa API key, token hay mật khẩu nào trong mã nguồn.
 - Quyền `CAMERA` chỉ dùng để phân tích màu cục bộ theo thời gian thực trên thiết bị; không lưu trữ hay truyền tải hình ảnh ra ngoài.

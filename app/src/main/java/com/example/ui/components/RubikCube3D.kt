@@ -1,5 +1,8 @@
 package com.example.ui.components
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Box
@@ -13,8 +16,10 @@ import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -67,11 +72,19 @@ private data class RenderQuad(
     val highlight: Boolean
 )
 
+enum class WholeCubeTurnArrow {
+    TURN_LEFT,
+    TURN_RIGHT,
+    TILT_DOWN,
+    TILT_UP
+}
+
 /**
  * Mô hình Rubik 3x3 3D tương tác bằng Compose Canvas:
  * - Xoay tự do bằng thao tác vuốt (drag) trên màn hình.
  * - Mô phỏng xoay tầng thực tế (activeMove + moveProgress 0f..1f).
- * - Làm nổi bật mặt đang xoay và vẽ mũi tên 3D chỉ hướng xoay rõ ràng.
+ * - Hỗ trợ xoay tự động toàn khối hướng dẫn người dùng lật sang mặt tiếp theo.
+ * - Làm nổi bật mặt đang chọn và vẽ mũi tên 3D chỉ hướng xoay rõ ràng.
  */
 @Composable
 fun RubikCube3D(
@@ -82,10 +95,42 @@ fun RubikCube3D(
     highlightFace: Face? = activeMove?.face,
     showResetButton: Boolean = true,
     initialYawDeg: Float = -34f,
-    initialPitchDeg: Float = 24f
+    initialPitchDeg: Float = 24f,
+    guidedYawDeg: Float? = null,
+    guidedPitchDeg: Float? = null,
+    guideStartYawDeg: Float? = null,
+    guideStartPitchDeg: Float? = null,
+    guideAnimationNonce: Int = 0,
+    wholeCubeArrow: WholeCubeTurnArrow? = null
 ) {
-    var yawDeg by remember { mutableFloatStateOf(initialYawDeg) }
-    var pitchDeg by remember { mutableFloatStateOf(initialPitchDeg) }
+    var yawDeg by remember { mutableFloatStateOf(guidedYawDeg ?: initialYawDeg) }
+    var pitchDeg by remember { mutableFloatStateOf(guidedPitchDeg ?: initialPitchDeg) }
+    var isAnimatingGuide by remember { mutableStateOf(false) }
+
+    val animYaw = remember { Animatable(guidedYawDeg ?: initialYawDeg) }
+    val animPitch = remember { Animatable(guidedPitchDeg ?: initialPitchDeg) }
+
+    LaunchedEffect(guidedYawDeg, guidedPitchDeg, guideAnimationNonce) {
+        if (guidedYawDeg != null && guidedPitchDeg != null) {
+            isAnimatingGuide = true
+            val startY = guideStartYawDeg ?: yawDeg
+            val startP = guideStartPitchDeg ?: pitchDeg
+            animYaw.snapTo(startY)
+            animPitch.snapTo(startP)
+
+            val steps = 36
+            val totalMs = 820L
+            for (i in 1..steps) {
+                val t = FastOutSlowInEasing.transform(i / steps.toFloat())
+                yawDeg = startY + (guidedYawDeg - startY) * t
+                pitchDeg = startP + (guidedPitchDeg - startP) * t
+                kotlinx.coroutines.delay(totalMs / steps)
+            }
+            yawDeg = guidedYawDeg
+            pitchDeg = guidedPitchDeg
+            isAnimatingGuide = false
+        }
+    }
 
     val highlightAccent = MaterialTheme.colorScheme.tertiary
     val uncoloredGray = MaterialTheme.colorScheme.surfaceVariant
@@ -98,6 +143,7 @@ fun RubikCube3D(
                 .pointerInput(Unit) {
                     detectDragGestures { change, dragAmount ->
                         change.consume()
+                        isAnimatingGuide = false
                         yawDeg = (yawDeg + dragAmount.x * 0.42f) % 360f
                         pitchDeg = (pitchDeg + dragAmount.y * 0.42f).coerceIn(-82f, 82f)
                     }
@@ -245,14 +291,19 @@ fun RubikCube3D(
                     project = ::project,
                     arrowColor = highlightAccent
                 )
+            } else if (wholeCubeArrow != null) {
+                drawWholeCubeGuideArrow(
+                    arrow = wholeCubeArrow,
+                    arrowColor = highlightAccent
+                )
             }
         }
 
         if (showResetButton) {
             FilledTonalIconButton(
                 onClick = {
-                    yawDeg = initialYawDeg
-                    pitchDeg = initialPitchDeg
+                    yawDeg = guidedYawDeg ?: initialYawDeg
+                    pitchDeg = guidedPitchDeg ?: initialPitchDeg
                 },
                 modifier = Modifier
                     .align(Alignment.TopEnd)
@@ -415,3 +466,77 @@ private fun shadeColor(color: Color, factor: Float): Color = Color(
     blue = (color.blue * factor).coerceIn(0f, 1f),
     alpha = color.alpha
 )
+
+private fun DrawScope.drawWholeCubeGuideArrow(
+    arrow: WholeCubeTurnArrow,
+    arrowColor: Color
+) {
+    val w = size.width
+    val h = size.height
+    val cx = w / 2f
+    val cy = h / 2f
+    val r = min(w, h) * 0.40f
+
+    val pts: List<Offset> = when (arrow) {
+        WholeCubeTurnArrow.TURN_LEFT -> (0..18).map { i ->
+            val t = i / 18f
+            val x = cx + r * 0.72f - r * 1.44f * t
+            val arcLift = sin(t * PI).toFloat() * r * 0.18f
+            Offset(x, cy + r * 0.88f - arcLift)
+        }
+        WholeCubeTurnArrow.TURN_RIGHT -> (0..18).map { i ->
+            val t = i / 18f
+            val x = cx - r * 0.72f + r * 1.44f * t
+            val arcLift = sin(t * PI).toFloat() * r * 0.18f
+            Offset(x, cy + r * 0.88f - arcLift)
+        }
+        WholeCubeTurnArrow.TILT_DOWN -> (0..18).map { i ->
+            val t = i / 18f
+            val y = cy - r * 0.72f + r * 1.44f * t
+            val arcSide = sin(t * PI).toFloat() * r * 0.22f
+            Offset(cx + r * 0.92f + arcSide, y)
+        }
+        WholeCubeTurnArrow.TILT_UP -> (0..18).map { i ->
+            val t = i / 18f
+            val y = cy + r * 0.72f - r * 1.44f * t
+            val arcSide = sin(t * PI).toFloat() * r * 0.22f
+            Offset(cx + r * 0.92f + arcSide, y)
+        }
+    }
+
+    val path = Path().apply {
+        moveTo(pts.first().x, pts.first().y)
+        for (i in 1 until pts.size) lineTo(pts[i].x, pts[i].y)
+    }
+
+    drawPath(
+        path = path,
+        color = Color.Black.copy(alpha = 0.45f),
+        style = Stroke(width = 12f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+    )
+    drawPath(
+        path = path,
+        color = arrowColor,
+        style = Stroke(width = 7f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+    )
+
+    val tip = pts.last()
+    val prev = pts[pts.size - 3]
+    val dx = tip.x - prev.x
+    val dy = tip.y - prev.y
+    val len = sqrt(dx * dx + dy * dy).coerceAtLeast(1f)
+    val ux = dx / len
+    val uy = dy / len
+    val px = -uy
+    val py = ux
+
+    val headPath = Path().apply {
+        moveTo(tip.x + ux * 6f, tip.y + uy * 6f)
+        lineTo(tip.x - ux * 18f + px * 12f, tip.y - uy * 18f + py * 12f)
+        lineTo(tip.x - ux * 18f - px * 12f, tip.y - uy * 18f - py * 12f)
+        close()
+    }
+    drawPath(path = headPath, color = Color.Black.copy(alpha = 0.45f), style = Stroke(width = 3f))
+    drawPath(path = headPath, color = arrowColor, style = Fill)
+}
+
